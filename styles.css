@@ -351,6 +351,24 @@ h1.pt{font-family:var(--display);font-weight:700;font-size:34px;line-height:1.1;
 .fhead .nm{font-family:var(--display);font-weight:700;font-size:30px;line-height:1;color:var(--accent);text-transform:uppercase}
 .fhead .st{font-size:14px;color:var(--muted)}
 
+/* bandeau du podium */
+.crown{display:block}
+.rbanner{position:fixed;left:0;right:0;top:0;z-index:40;display:flex;align-items:center;gap:12px;padding:max(14px,calc(env(safe-area-inset-top,0px) + 8px)) max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px));
+  box-shadow:0 6px 18px rgba(0,0,0,.25);transform:translateY(-120%);transition:transform .6s cubic-bezier(.2,.8,.2,1);color:#3d2e05;background:linear-gradient(90deg,#c99a1d,#f1d36b 45%,#c99a1d)}
+.rbanner.show{transform:none}
+.rbanner.silver{color:#1f2a33;background:linear-gradient(90deg,#9aa5ae,#e6ebef 45%,#9aa5ae)}
+.rbanner.bronze{color:#2f1a08;background:linear-gradient(90deg,#a8672e,#e3a566 45%,#a8672e)}
+.rb-ic{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;flex:none}
+.rb-tx{flex:1;min-width:0}
+.rb-t{font-family:var(--display);font-weight:700;font-size:26px;line-height:1;text-transform:uppercase;letter-spacing:.03em}
+.rb-s{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.rb-x{font:inherit;font-size:16px;width:44px;height:44px;flex:none;border-radius:50%;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.8}
+.rb-x:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.rbanner{transition:none}}
+.rbadge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px 4px 8px;font-size:12px;font-weight:700;letter-spacing:.04em;background:#e5b83a;color:#3d2e05}
+.rbadge.silver{background:#cfd6dc;color:#1f2a33}.rbadge.bronze{background:#d79a5c;color:#2f1a08}
+.eyerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
 /* Galaxy Z Fold ouvert / tablette : deux colonnes */
 @media (min-width:700px){
   .homegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}

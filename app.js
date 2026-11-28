@@ -91,12 +91,12 @@ async function flush() {
       try { const r = await api("state"); if (r.ok) applyServer(r); else if (r.code === "auth" || r.code === "locked") { forceLogout(r.error); return; } }
       catch (e) { S.offline = true; }
     }
-  } finally { S.busy = false; renderAll(); }
+  } finally { S.busy = false; renderAll(); if (S.lastSync && !S.offline) maybeBanner(); }
 }
 
 /* ---------- connexion ---------- */
 function showLogin(msg) {
-  S.selected = ""; S.msel = null;
+  S.selected = ""; S.msel = null; S.bannerDone = false;
   $("#appView").hidden = true; $("#loginView").hidden = false;
   $("#lmsg").textContent = msg || ""; $("#lmsg").className = "msg" + (msg ? " err" : "");
   fillPlayers();
@@ -162,6 +162,13 @@ let C = null, V = null;
 const initials = n => { const p = String(n || "?").split(/[\s.]+/).filter(Boolean); return (p.length > 1 ? p[0][0] + p[1][0] : (p[0] || "?").slice(0, 2)).toUpperCase(); };
 const monthOf = s => new Intl.DateTimeFormat("fr-BE", { month: "short" }).format(parse(s));
 const dowOf = s => new Intl.DateTimeFormat("fr-BE", { weekday: "short" }).format(parse(s));
+const crownSvg = (s, f, st) => `<svg class="crown" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${f}" stroke="${st}" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/><path d="M5 21h14" stroke-linecap="round"/></svg>`;
+const PODIUM = { 1: ["", "#e5b83a", "#8a6a10"], 2: ["silver", "#cfd6dc", "#5b6670"], 3: ["bronze", "#d79a5c", "#6b3d14"] };
+function myPodium() { // rang 1 à 3, seulement si j'ai joué (sans match, personne n'est n° 1)
+  const me = C && C.by[S.player]; if (!me || !me.p || me.rank > 3) return null;
+  const tie = C.ranked.filter(x => x.p && x.rank === me.rank).length > 1;
+  return { rank: me.rank, tie, pts: me.pts };
+}
 const rankTxt = (r, same) => (r === 1 ? "1er" : r + "e") + (same ? " ex æquo" : "");
 function renderAll() {
   if ($("#appView").hidden) return;
@@ -194,7 +201,7 @@ function renderStats() {
   if (!me) { $("#stats").innerHTML = ""; return; }
   const rk = me.p ? (me.rank === 1 ? `1<span>er</span>` : `${me.rank}<span>e</span>`) : "–";
   $("#stats").innerHTML =
-    `<div class="eyebrow2">Ma situation</div>
+    `<div class="eyerow"><div class="eyebrow2">Ma situation</div>${(() => { const p = myPodium(); return p ? `<span class="rbadge ${PODIUM[p.rank][0]}">${crownSvg(16, "#fff4c8", "currentColor")}N° ${p.rank}</span>` : ""; })()}</div>
      <div class="me-top"><div class="me-l"><div class="me-rank">${rk}</div><div class="me-of">sur ${S.players.length}<br>joueurs</div></div>
        <div class="me-r"><div class="me-pts">${pts(me.pts)} <span>pt${me.pts > 1 ? "s" : ""}</span></div><div class="me-sub">${me.p} match${me.p > 1 ? "s" : ""} joué${me.p > 1 ? "s" : ""}</div></div></div>
      <div class="me-hr"></div>
@@ -499,6 +506,25 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- démarrage ---------- */
+/* ---------- bandeau du podium (une seule fois par jour) ---------- */
+let bannerT;
+function hideBanner() { const b = $("#rbanner"); b.classList.remove("show"); clearTimeout(bannerT); setTimeout(() => { b.hidden = true; }, 700); }
+function maybeBanner() {
+  if (S.bannerDone || !S.player || !S.lastSync || !C) return;
+  S.bannerDone = true;
+  const p = myPodium(); if (!p) return;
+  const today = keyOf(new Date()), seen = ls.get("m2_podium", {});
+  if (seen.player === S.player && seen.day === today) return;
+  ls.set("m2_podium", { player: S.player, day: today });
+  const first = (S.name || nameOf(S.player) || "").split(" ")[0], [cls, f, st] = PODIUM[p.rank], pt = pts(p.pts) + " pt" + (p.pts > 1 ? "s" : "");
+  const t = p.rank === 1 ? (p.tie ? "Numéro 1 ex æquo" : "Numéro 1 du classement") : p.rank + "e du classement";
+  const s = p.rank === 1 ? (p.tie ? `Bravo ${first}, tu partages la tête avec ${pt}` : `Bravo ${first}, tu mènes avec ${pt}`) : p.rank === 2 ? `Bien joué ${first}, tu es sur le podium` : `Bravo ${first}, tu es sur le podium`;
+  const b = $("#rbanner"); b.className = "rbanner " + cls; $("#rbT").textContent = t; $("#rbS").textContent = s; $("#rbIc").innerHTML = crownSvg(30, f, st);
+  b.hidden = false; void b.offsetWidth; b.classList.add("show");
+  clearTimeout(bannerT); bannerT = setTimeout(hideBanner, 7000);
+}
+$("#rbX").addEventListener("click", hideBanner);
+
 /* ---------- onglets ---------- */
 const TABS = ["home", "rank", "matches", "more"];
 function setTab(t, keepScroll) {
