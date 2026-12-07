@@ -29,7 +29,7 @@ const comboLabel = l => l.length === 2 && l[0] === "UK 1-9" && l[1] === "UK 10-1
 
 const S = {
   player: null, code: null, name: "", rights: [], players: FALLBACK, pmap: {},
-  server: { matches: [], events: [], log: [] }, queue: [], errors: [],
+  server: { matches: [], events: [], log: [], infos: [], links: [], news: [], newsAt: "" }, queue: [], errors: [],
   editMatch: null, editEvent: null, selected: "", busy: false, offline: false, lastSync: 0, loaded: false
 };
 function setPlayers(list) { S.players = list && list.length ? list : FALLBACK; S.pmap = {}; S.players.forEach(p => S.pmap[p.id] = p.name); }
@@ -48,7 +48,7 @@ async function api(action, body) {
   } finally { clearTimeout(t); }
 }
 function applyServer(r) {
-  S.server = { matches: r.matches || [], events: r.events || [], log: r.log || [] };
+  S.server = { matches: r.matches || [], events: r.events || [], log: r.log || [], infos: r.infos || [], links: r.links || [], news: r.news || [], newsAt: r.newsAt || "" };
   setPlayers(r.players);
   if (r.me) { S.name = r.me.name; S.rights = r.me.rights || []; }
   S.lastSync = Date.now(); S.offline = false;
@@ -106,7 +106,7 @@ function showLogin(msg) {
 function showApp() { $("#loginView").hidden = true; $("#appView").hidden = false; fillPlayers(); renderAll(); }
 function forceLogout(msg) {
   ls.del("m2_auth"); ls.del("m2_cache");
-  S.player = null; S.code = null; S.server = { matches: [], events: [], log: [] };
+  S.player = null; S.code = null; S.server = { matches: [], events: [], log: [], infos: [], links: [], news: [], newsAt: "" };
   S.busy = false; showLogin(msg || "Votre code n'est plus valide. Reconnectez-vous.");
 }
 $("#loginForm").addEventListener("submit", async e => {
@@ -133,25 +133,7 @@ $("#logoutBtn").addEventListener("click", () => {
 $("#refreshBtn").addEventListener("click", () => flush());
 
 /* ---------- calculs ---------- */
-function compute(matches) {
-  const T = S.players.map(p => ({ id: p.id, name: p.name, p: 0, w: 0, h: 0, l: 0, pts: 0, opp: {} }));
-  const by = {}; T.forEach(s => by[s.id] = s);
-  for (const m of matches) {
-    const A = by[m.a], B = by[m.b]; if (!A || !B) continue;
-    const u = m.n / 9;
-    const pa = m.w === "h" ? u / 2 : m.w === "a" ? u : 0, pb = m.w === "h" ? u / 2 : m.w === "b" ? u : 0;
-    const ta = m.w === "h" ? "h" : m.w === "a" ? "w" : "l", tb = m.w === "h" ? "h" : m.w === "b" ? "w" : "l";
-    [[A, m.b, pa, ta], [B, m.a, pb, tb]].forEach(([s, o, pp, t]) => { s.p++; s[t]++; s.pts += pp; (s.opp[o] = s.opp[o] || []).push({ t, pts: pp, units: u, m }); });
-  }
-  const groups = {}; T.forEach(s => (groups[s.pts] = groups[s.pts] || []).push(s));
-  Object.values(groups).forEach(g => {
-    const ids = new Set(g.map(s => s.id));
-    g.forEach(s => { s.h2h = 0; for (const o in s.opp) if (ids.has(o)) s.opp[o].forEach(x => s.h2h += x.pts); });
-  });
-  const ranked = T.slice().sort((a, b) => b.pts - a.pts || b.h2h - a.h2h || b.w - a.w || a.name.localeCompare(b.name, "fr"));
-  let rk = 0; ranked.forEach((s, k) => { const q = ranked[k - 1]; if (k === 0 || s.pts !== q.pts || s.h2h !== q.h2h || s.w !== q.w) rk = k + 1; s.rank = rk; });
-  return { T, by, ranked };
-}
+const compute = matches => window.M2Logic.compute(S.players, matches);
 function pairUnits(matches, a, b, exceptId) {
   return matches.reduce((u, m) => u + (m.id !== exceptId && ((m.a === a && m.b === b) || (m.a === b && m.b === a)) ? m.n / 9 : 0), 0);
 }
@@ -180,7 +162,7 @@ function renderAll() {
   $("#meAv").textContent = initials(nm); $("#meAv2").textContent = initials(nm);
   $("#eAdd").hidden = !canCal(); $("#enote2").hidden = canCal();
   if (!canCal() && $("#eentry").open) $("#eentry").close();
-  renderStatus(); renderNotices(); renderStats(); renderNext(); renderTable(); renderGrid(); renderResults(); renderEvents(); renderHistory();
+  renderStatus(); renderNotices(); renderStats(); renderNext(); renderTable(); renderGrid(); renderResults(); renderEvents(); renderHistory(); renderIc();
   if ($("#fichedlg").open) renderFiche();
 }
 function renderStatus() {
@@ -350,6 +332,37 @@ function renderEvents() {
   }).join("") : `<div class="empty">Aucun événement à venir.${canCal() ? " Utilisez « + Événement » : entraînement avec Florian, match d'équipe, repas…" : ""}</div>`;
 }
 
+/* ---------- Interclubs : infos, liens, news ---------- */
+const extIco = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? String(u) : "";
+function setIcView(v) {
+  if (["infos", "links", "news"].indexOf(v) < 0) v = "infos";
+  S.icview = v; ls.set("m2_icview", v);
+  const pane = document.querySelector('[data-pane="ic"]'); if (pane) pane.dataset.icv = v;
+  document.querySelectorAll("[data-icview]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.icview === v)));
+}
+function agoTxt(iso) {
+  const t = Date.parse(iso); if (!t) return "";
+  const h = Math.floor((Date.now() - t) / 36e5);
+  return h < 1 ? "il y a moins d'une heure" : h < 48 ? "il y a " + h + " h" : "le " + fmtWhen(iso);
+}
+function renderIc() {
+  const sv = S.server;
+  const infos = sv.infos || [];
+  $("#icInfos").innerHTML = infos.length ? infos.map(i => {
+    const u = safeUrl(i.url);
+    return `<div class="info"><div class="ih"><b>${esc(i.title)}</b>${i.d ? `<small>${esc(fmtShort(i.d))}</small>` : ""}</div>${i.text ? `<p>${esc(i.text).replace(/\n/g, "<br>")}</p>` : ""}${u ? `<a class="ilink" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Ouvrir le lien ${extIco}</a>` : ""}</div>`;
+  }).join("") : '<div class="empty">Aucune info pour l\'instant.</div>';
+  const links = (sv.links || []).filter(l => safeUrl(l.url));
+  const cats = []; links.forEach(l => { const c = l.cat || "Autres"; let g = cats.find(x => x.c === c); if (!g) cats.push(g = { c, l: [] }); g.l.push(l); });
+  $("#icLinks").innerHTML = cats.length ? cats.map(g => `${cats.length > 1 || g.c !== "Autres" ? `<h3 class="lcat">${esc(g.c)}</h3>` : ""}<ul class="links">${g.l.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a></li>`).join("")}</ul>`).join("")
+    : '<div class="empty">Aucun lien pour l\'instant.</div>';
+  const news = sv.news || [];
+  $("#icNewsAt").textContent = sv.newsAt ? "Mis à jour " + agoTxt(sv.newsAt) + " · source Greenfeed" : "Source Greenfeed";
+  $("#icNews").innerHTML = news.length ? news.map(n => `<a class="news" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><span class="nt">${esc(n.title)}</span>${n.summary ? `<span class="ns">${esc(n.summary)}</span>` : ""}<span class="nm">${n.d ? esc(fmtShort(n.d)) : ""}${n.d && n.min ? " · " : ""}${n.min ? esc(n.min) + " min" : ""}${extIco}</span></a>`).join("")
+    : '<div class="empty">Les news apparaîtront après la première lecture automatique du site.</div>';
+}
+
 /* ---------- historique ---------- */
 const MLAB = { d: "date", a: "joueur 1", b: "joueur 2", w: "résultat", s: "score", n: "format", loops: "terrain" };
 const ELAB = { d: "date", t: "heure", dur: "durée", title: "titre", place: "lieu", note: "précision" };
@@ -486,6 +499,7 @@ document.addEventListener("click", e => {
   if (t.dataset.pick) { openFiche(t.dataset.pick); return; }
   if (t.dataset.unp !== undefined) { S.unp = !S.unp; renderTable(); return; }
   if (t.dataset.msel) { S.msel = S.msel === t.dataset.msel ? null : t.dataset.msel; renderResults(); return; }
+  if (t.dataset.icview) { setIcView(t.dataset.icview); return; }
   if (t.dataset.mview) { S.mview = t.dataset.mview; document.querySelectorAll("[data-mview]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mview === S.mview))); $("#sec-results").hidden = S.mview !== "res"; $("#sec-grid").hidden = S.mview !== "grid"; return; }
   if (t.dataset.agenda) { const ev = V.events.find(x => x.id === t.dataset.agenda); if (ev) { $("#agendaWhat").textContent = ev.title + " · " + fmtDay(ev.d) + (ev.t ? " · " + hh(ev.t) : ""); $("#agendaLinks").innerHTML = calLinks(ev); openModal("agenda"); } return; }
   if (t.id === "ficheAdd") { const id = S.selected; $("#fichedlg").close(); resetMatchForm(); say($("#fmsg"), ""); $("#fb").value = id; refreshResult(); openModal("entry"); return; }
@@ -526,7 +540,7 @@ function maybeBanner() {
 $("#rbX").addEventListener("click", hideBanner);
 
 /* ---------- onglets ---------- */
-const TABS = ["home", "rank", "matches", "more"];
+const TABS = ["home", "rank", "matches", "ic", "more"];
 function setTab(t, keepScroll) {
   if (TABS.indexOf(t) < 0) t = "home";
   S.tab = t; document.body.dataset.tab = t; ls.set("m2_tab", t);
@@ -535,12 +549,13 @@ function setTab(t, keepScroll) {
 }
 function boot() {
   setTab(ls.get("m2_tab", "home"), true);
+  setIcView(ls.get("m2_icview", "infos"));
   setPlayers(S.players);
   S.queue = ls.get("m2_queue", []);
   $("#fdate").value = keyOf(new Date()); $("#edate").value = keyOf(new Date());
   refreshFormat();
   const cache = ls.get("m2_cache", null);
-  if (cache) { S.server = cache.server || S.server; setPlayers(cache.players); S.name = cache.name || ""; S.rights = cache.rights || []; S.lastSync = cache.ts || 0; }
+  if (cache) { S.server = Object.assign({}, S.server, cache.server || {}); setPlayers(cache.players); S.name = cache.name || ""; S.rights = cache.rights || []; S.lastSync = cache.ts || 0; }
   const auth = ls.get("m2_auth", null);
   if (auth && API_OK) {
     S.player = auth.player; S.code = auth.code; S.queue = S.queue.filter(q => q.player === S.player);

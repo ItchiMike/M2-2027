@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M2 2027 · tests du classement</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:16px;line-height:1.5;color:#0f1f15;background:#eff3ee}
+h1{font-size:22px;margin:0 0 4px}
+#sum{font-weight:700;margin:8px 0 16px;padding:10px 14px;border-radius:8px}
+.ok{background:#d9eedf}.ko{background:#f7e0dd}
+li{margin:4px 0}
+li.ko{color:#b3362c;font-weight:700;background:none}
+li.ok{background:none}
+</style>
+</head>
+<body>
+<h1>Tests du classement M2 2027</h1>
+<p>Ouvrez cette page après chaque changement des règles : tout doit être vert.</p>
+<div id="sum"></div>
+<ul id="out"></ul>
+<script src="logic.js"></script>
+<script>
+(function () {
+"use strict";
+const { upOf, compute } = window.M2Logic;
+const out = document.getElementById("out");
+let ok = 0, ko = 0;
+function check(name, cond) {
+  const li = document.createElement("li");
+  li.className = cond ? "ok" : "ko";
+  li.textContent = (cond ? "✓ " : "✗ ") + name;
+  out.appendChild(li);
+  cond ? ok++ : ko++;
+}
+const P = ["a", "b", "c", "d"].map(id => ({ id, name: id.toUpperCase() }));
+let k = 0;
+// W(gagnant, perdant, score) : victoire ; H(x, y) : égalité (AS)
+const W = (a, b, s) => ({ id: "t" + (k++), a, b, w: "a", s, n: 18 });
+const H = (a, b) => ({ id: "t" + (k++), a, b, w: "h", s: "AS", n: 18 });
+const order = r => r.ranked.map(x => x.id).join("");
+
+// UP gagnés
+check("4&3 compte 4 up", upOf("4&3") === 4);
+check("2 up compte 2 up", upOf("2 up") === 2);
+check("10&8 compte 10 up", upOf("10&8") === 10);
+check("AS compte 0 up", upOf("AS") === 0);
+
+// Points
+let r = compute(P, [W("a", "b", "2 up"), H("c", "d")]);
+check("Victoire = 2 points", r.by.a.pts === 2 && r.by.b.pts === 0);
+check("Égalité = 1 point chacun", r.by.c.pts === 1 && r.by.d.pts === 1);
+
+// 1. Confrontation directe : A et B ont 2 points, A a battu B
+r = compute(P, [W("a", "b", "1 up"), W("b", "c", "5&4")]);
+check("Départage 1 : confrontation directe (A devant B)", r.by.a.rank === 1 && r.by.b.rank === 2);
+
+// 2. Nombre de victoires : A (1 victoire, 1 défaite) et B (2 égalités) ont 2 points, sans match entre eux
+r = compute(P, [W("a", "c", "1 up"), W("d", "a", "1 up"), H("b", "c"), H("b", "d")]);
+check("Départage 2 : plus de victoires (A devant B, 2 pts chacun)", r.by.a.pts === 2 && r.by.b.pts === 2 && r.by.a.rank < r.by.b.rank);
+
+// 3. Total des UP : A et B ont chacun 1 victoire et 1 défaite, sans match entre eux
+r = compute(P, [W("a", "c", "5&4"), W("d", "a", "1 up"), W("b", "d", "2&1"), W("c", "b", "1 up")]);
+check("Départage 3 : plus d'UP gagnés (A 5 up devant B 2 up)", r.by.a.up === 5 && r.by.b.up === 2 && r.by.a.rank < r.by.b.rank);
+check("Les UP des défaites ne comptent pas", r.by.c.up === 1 && r.by.d.up === 1);
+
+// Égalité parfaite : même rang
+r = compute(P, [W("a", "c", "3&2"), W("b", "d", "3&2")]);
+check("Égalité sur tous les critères : même rang", r.by.a.rank === 1 && r.by.b.rank === 1 && r.by.c.rank === 3);
+
+// Sans match : tout le monde 1er, ordre alphabétique
+r = compute(P, []);
+check("Sans match : ordre alphabétique", order(r) === "abcd");
+
+const sum = document.getElementById("sum");
+sum.textContent = ko ? ko + " test(s) en échec sur " + (ok + ko) : "Tous les tests sont réussis (" + ok + ")";
+sum.className = ko ? "ko" : "ok";
+})();
+</script>
+</body>
+</html>

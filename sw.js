@@ -1,7 +1,7 @@
 /* Service worker : garde l'application disponible hors connexion.
    Changez le numéro de version quand vous mettez à jour les fichiers. */
-const V = "m2-2027-v9";
-const ASSETS = ["./", "index.html", "styles.css", "app.js", "config.js", "manifest.webmanifest", "logo-mask.png", "icon-192.png"];
+const V = "m2-2027-v10";
+const ASSETS = ["./", "index.html", "styles.css", "logic.js", "app.js", "config.js", "manifest.webmanifest", "logo-mask.png", "icon-192.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

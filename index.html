@@ -60,7 +60,7 @@
     <div class="ptitle"><h1 class="pt">Classement</h1><small id="upd"></small></div>
     <div id="podium" class="podium"></div>
     <div class="card list" id="table"></div>
-    <p class="hint">Touchez un joueur pour voir sa fiche : matchs joués et adversaires restants. Départage : confrontation directe, puis nombre de victoires.</p>
+    <p class="hint">Touchez un joueur pour voir sa fiche : matchs joués et adversaires restants. Départage en cas d'égalité de points : confrontation directe, puis nombre de victoires, puis total des « up » gagnés dans les victoires (4&amp;3 = 4, 2 up = 2).</p>
   </div>
 
   <!-- ===== Matchs ===== -->
@@ -85,6 +85,28 @@
     </section>
   </div>
 
+  <!-- ===== Interclubs ===== -->
+  <div class="pane" data-pane="ic" data-icv="infos">
+    <div class="ptitle"><h1 class="pt">Interclubs</h1></div>
+    <div class="seg icseg" role="tablist" aria-label="Affichage">
+      <button type="button" role="tab" data-icview="infos" aria-selected="true">Infos</button>
+      <button type="button" role="tab" data-icview="links" aria-selected="false">Liens</button>
+      <button type="button" role="tab" data-icview="news" aria-selected="false">News</button>
+    </div>
+    <div class="icgrid">
+      <div class="icside">
+        <section class="card list" id="ic-infos"><div class="chead"><div class="ct">Infos</div></div><div id="icInfos"></div></section>
+        <section class="card list" id="ic-links"><div class="chead"><div class="ct">Liens utiles</div></div><div id="icLinks"></div></section>
+      </div>
+      <section class="card list" id="ic-news">
+        <div class="chead"><div class="ct">News golf</div></div>
+        <p class="newsat" id="icNewsAt"></p>
+        <div id="icNews"></div>
+        <a class="newsall" href="https://www.greenfeed.news/fr-fr" target="_blank" rel="noopener noreferrer">Voir tout sur greenfeed.news</a>
+      </section>
+    </div>
+  </div>
+
   <!-- ===== Plus ===== -->
   <div class="pane" data-pane="more">
     <div class="ptitle"><h1 class="pt">Plus</h1></div>
@@ -96,14 +118,6 @@
       </section>
       <div class="moreside">
         <section class="card list" id="sec-links">
-          <details class="row-d" id="linksbox" open>
-            <summary><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg></span><span class="rt">Liens utiles</span></summary>
-            <ul class="links">
-              <!-- Pour ajouter un lien : copiez la ligne ci-dessous, puis changez l'adresse (href) et le nom affiché. -->
-              <li><a href="https://www.randa.org/fr-FR/rog/the-rules-of-golf" target="_blank" rel="noopener noreferrer">Règles de golf</a></li>
-              <li><a href="https://www.randa.org/fr-FR/quiz" target="_blank" rel="noopener noreferrer">Quiz sur les règles</a></li>
-            </ul>
-          </details>
           <details class="row-d" id="rules">
             <summary><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6"/></svg></span><span class="rt">Règles du jeu</span><span class="rs">18 trous · 2 pts / 1 pt</span></summary>
             <p class="sub inner">Matchplays en un contre un, tout le monde contre tout le monde : <span id="subCount">14 joueurs, 91 paires</span>. Seuls les matchs de 18 trous sont autorisés : 2 points pour une victoire, 1 point en cas d'égalité. Chaque paire de joueurs ne joue qu'un seul match. Dernière date pour jouer : dimanche 28 mars 2027.</p>
@@ -183,11 +197,13 @@
     <button type="button" data-go="home"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></span>Accueil</button>
     <button type="button" data-go="rank"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span>Classement</button>
     <button type="button" data-go="matches"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span>Matchs</button>
+    <button type="button" data-go="ic"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21V3.5M7 4h11l-2.5 4L18 12H7"/><path d="M4 21h8"/></svg></span>Interclubs</button>
     <button type="button" data-go="more"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></span>Plus</button>
   </nav>
 </main>
 
 <script src="config.js"></script>
+<script src="logic.js"></script>
 <script src="app.js"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
