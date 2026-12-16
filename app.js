@@ -336,8 +336,8 @@ function renderEvents() {
 const extIco = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
 const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? String(u) : "";
 function setIcView(v) {
-  if (["infos", "links", "news"].indexOf(v) < 0) v = "infos";
-  S.icview = v; ls.set("m2_icview", v);
+  if (["news", "infos", "links"].indexOf(v) < 0) v = "news";
+  S.icview = v; ls.set("m2_icview2", v);
   const pane = document.querySelector('[data-pane="ic"]'); if (pane) pane.dataset.icv = v;
   document.querySelectorAll("[data-icview]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.icview === v)));
 }
@@ -358,8 +358,9 @@ function renderIc() {
   $("#icLinks").innerHTML = cats.length ? cats.map(g => `${cats.length > 1 || g.c !== "Autres" ? `<h3 class="lcat">${esc(g.c)}</h3>` : ""}<ul class="links">${g.l.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a></li>`).join("")}</ul>`).join("")
     : '<div class="empty">Aucun lien pour l\'instant.</div>';
   const news = sv.news || [];
-  $("#icNewsAt").textContent = sv.newsAt ? "Mis à jour " + agoTxt(sv.newsAt) + " · source Greenfeed" : "Source Greenfeed";
-  $("#icNews").innerHTML = news.length ? news.map(n => `<a class="news" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><span class="nt">${esc(n.title)}</span>${n.summary ? `<span class="ns">${esc(n.summary)}</span>` : ""}<span class="nm">${n.d ? esc(fmtShort(n.d)) : ""}${n.d && n.min ? " · " : ""}${n.min ? esc(n.min) + " min" : ""}${extIco}</span></a>`).join("")
+  $("#icNewsAt").textContent = sv.newsAt ? "Mis à jour " + agoTxt(sv.newsAt) + " · source Golf Planète" : "Source Golf Planète";
+  $("#icNews").innerHTML = news.length ? news.map(n => { const im = /^https:\/\//.test(String(n.img || "")) ? n.img : "";
+    return `<a class="news${im ? " hasimg" : ""}" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><span class="ntx"><span class="nt">${esc(n.title)}</span>${n.summary ? `<span class="ns">${esc(n.summary)}</span>` : ""}<span class="nm">${n.d ? esc(fmtShort(n.d)) : ""}${extIco}</span></span>${im ? `<img class="nimg" src="${esc(im)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</a>`; }).join("")
     : '<div class="empty">Les news apparaîtront après la première lecture automatique du site.</div>';
 }
 
@@ -549,7 +550,7 @@ function setTab(t, keepScroll) {
 }
 function boot() {
   setTab(ls.get("m2_tab", "home"), true);
-  setIcView(ls.get("m2_icview", "infos"));
+  setIcView(ls.get("m2_icview2", "news"));
   setPlayers(S.players);
   S.queue = ls.get("m2_queue", []);
   $("#fdate").value = keyOf(new Date()); $("#edate").value = keyOf(new Date());

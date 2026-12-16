@@ -86,24 +86,24 @@
   </div>
 
   <!-- ===== Interclubs ===== -->
-  <div class="pane" data-pane="ic" data-icv="infos">
-    <div class="ptitle"><h1 class="pt">Interclubs</h1></div>
+  <div class="pane" data-pane="ic" data-icv="news">
+    <div class="ptitle"><h1 class="pt">Infos📣</h1></div>
     <div class="seg icseg" role="tablist" aria-label="Affichage">
-      <button type="button" role="tab" data-icview="infos" aria-selected="true">Infos</button>
+      <button type="button" role="tab" data-icview="news" aria-selected="true">News</button>
+      <button type="button" role="tab" data-icview="infos" aria-selected="false">Interclubs</button>
       <button type="button" role="tab" data-icview="links" aria-selected="false">Liens</button>
-      <button type="button" role="tab" data-icview="news" aria-selected="false">News</button>
     </div>
     <div class="icgrid">
-      <div class="icside">
-        <section class="card list" id="ic-infos"><div class="chead"><div class="ct">Infos</div></div><div id="icInfos"></div></section>
-        <section class="card list" id="ic-links"><div class="chead"><div class="ct">Liens utiles</div></div><div id="icLinks"></div></section>
-      </div>
       <section class="card list" id="ic-news">
         <div class="chead"><div class="ct">News golf</div></div>
         <p class="newsat" id="icNewsAt"></p>
         <div id="icNews"></div>
-        <a class="newsall" href="https://www.greenfeed.news/fr-fr" target="_blank" rel="noopener noreferrer">Voir tout sur greenfeed.news</a>
+        <a class="newsall" href="https://www.golfplanete.com/" target="_blank" rel="noopener noreferrer">Voir tout sur golfplanete.com</a>
       </section>
+      <div class="icside">
+        <section class="card list" id="ic-infos"><div class="chead"><div class="ct">Interclubs</div></div><div id="icInfos"></div></section>
+        <section class="card list" id="ic-links"><div class="chead"><div class="ct">Liens utiles</div></div><div id="icLinks"></div></section>
+      </div>
     </div>
   </div>
 
@@ -197,7 +197,7 @@
     <button type="button" data-go="home"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></span>Accueil</button>
     <button type="button" data-go="rank"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span>Classement</button>
     <button type="button" data-go="matches"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span>Matchs</button>
-    <button type="button" data-go="ic"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21V3.5M7 4h11l-2.5 4L18 12H7"/><path d="M4 21h8"/></svg></span>Interclubs</button>
+    <button type="button" data-go="ic"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l7 4V6l-7 4z"/><path d="M17.5 9.5a3.5 3.5 0 0 1 0 5"/></svg></span>Infos📣</button>
     <button type="button" data-go="more"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></span>Plus</button>
   </nav>
 </main>
