@@ -1,10 +1,11 @@
 /* Service worker : garde l'application disponible hors connexion.
    Changez le numéro de version quand vous mettez à jour les fichiers. */
-const V = "m2-2027-v11";
+const V = "m2-2027-v12";
 const ASSETS = ["./", "index.html", "styles.css", "logic.js", "app.js", "config.js", "manifest.webmanifest", "logo-mask.png", "icon-192.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: "reload" : toujours la dernière version publiée, jamais une copie gardée par le navigateur
+  e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -20,7 +21,7 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { const c = r.clone(); caches.open(V).then(x => x.put(req, c)); return r; })));
     return;
   }
-  // Fichiers de l'application : réseau d'abord, copie locale si hors connexion
-  e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(V).then(x => x.put(req, c)); return r; })
+  // Fichiers de l'application : réseau d'abord (en redemandant toujours à GitHub), copie locale si hors connexion
+  e.respondWith(fetch(req, { cache: "no-cache" }).then(r => { const c = r.clone(); caches.open(V).then(x => x.put(req, c)); return r; })
     .catch(() => caches.match(req).then(hit => hit || caches.match("index.html"))));
 });
