@@ -72,6 +72,33 @@ check("Égalité sur tous les critères : même rang", r.by.a.rank === 1 && r.by
 r = compute(P, []);
 check("Sans match : ordre alphabétique", order(r) === "abcd");
 
+// Match en direct
+const { liveState, liveLabel } = window.M2Logic;
+const holes = s => s.split("").map(c => c === "." ? "" : c); // "aab.h" → ["a","a","b","","h"]
+let st = liveState(holes("aab"));
+check("Direct : A 1 up après 3", st.played === 3 && st.diff === 1 && !st.done && liveLabel(st, "A", "B") === "A 1 up après 3");
+st = liveState([]);
+check("Direct : pas encore commencé", st.played === 0 && liveLabel(st, "A", "B") === "Pas encore commencé");
+st = liveState(holes("hh"));
+check("Direct : AS après 2", liveLabel(st, "A", "B") === "AS après 2");
+st = liveState(holes("aaaahhhhhhhhhhh")); // 4 up après 15, 3 à jouer → 4&3
+check("Direct : 4 up avec 3 à jouer = 4&3", st.done && st.played === 15 && st.result.w === "a" && st.result.s === "4&3");
+st = liveState(holes("aaahhhhhhhhhhhhh")); // 3 up après 16 → 3&2
+check("Direct : 3 up avec 2 à jouer = 3&2", st.done && st.result.s === "3&2");
+st = liveState(holes("bbbbbbbbbb")); // 10 down après 10 → 10&8
+check("Direct : 10&8 pour B", st.done && st.result.w === "b" && st.result.s === "10&8");
+st = liveState(holes("ahhhhhhhhhhhhhhhhh")); // 1 up après 18
+check("Direct : 1 up après 18 trous", st.done && st.result.s === "1 up" && st.result.w === "a");
+st = liveState(holes("abhhhhhhhhhhhhhhhh"));
+check("Direct : égalité après 18 = AS", st.done && st.result.w === "h" && st.result.s === "AS");
+st = liveState(holes("aahhhhhhhhhhhhhh")); // 2 up avec 2 à jouer
+check("Direct : dormie (2 up, 2 à jouer)", !st.done && st.dormie && liveLabel(st, "A", "B") === "A 2 up après 16 (dormie)");
+st = liveState(holes("a.a"));
+check("Direct : on s'arrête au premier trou vide", st.played === 1 && st.extra === 1);
+st = liveState(holes("aaaaaaaaaab")); // décidé après 10 (10&8), trou 11 en trop
+check("Direct : trous saisis après la fin ignorés", st.done && st.result.s === "10&8" && st.extra === 1);
+check("Direct : le score final est accepté par le classement", upOf(liveState(holes("aaaahhhhhhhhhhh")).result.s) === 4);
+
 const sum = document.getElementById("sum");
 sum.textContent = ko ? ko + " test(s) en échec sur " + (ok + ko) : "Tous les tests sont réussis (" + ok + ")";
 sum.className = ko ? "ko" : "ok";

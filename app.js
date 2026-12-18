@@ -25,11 +25,13 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
+// Terrain : une des combinaisons de la Tournette, ou « autre » avec le nom du golf (enregistré comme ["Nom du golf"])
+const courseOptions = () => COMBOS.map((c, i) => `<option value="${i}">${esc(comboLabel(c))}</option>`).join("") + '<option value="autre">Autre terrain (18 trous)…</option>';
 const comboLabel = l => l.length === 2 && l[0] === "UK 1-9" && l[1] === "UK 10-18" ? "UK 1-18 complet" : l.length === 2 && l[0] === "US 1-9" && l[1] === "US 10-18" ? "US 1-18 complet" : l.join(" + ");
 
 const S = {
   player: null, code: null, name: "", rights: [], players: FALLBACK, pmap: {},
-  server: { matches: [], events: [], log: [], infos: [], links: [], news: [], newsAt: "" }, queue: [], errors: [],
+  server: { matches: [], events: [], log: [], infos: [], links: [], news: [], newsAt: "", lives: [] }, queue: [], errors: [],
   editMatch: null, editEvent: null, selected: "", busy: false, offline: false, lastSync: 0, loaded: false
 };
 function setPlayers(list) { S.players = list && list.length ? list : FALLBACK; S.pmap = {}; S.players.forEach(p => S.pmap[p.id] = p.name); }
@@ -48,7 +50,7 @@ async function api(action, body) {
   } finally { clearTimeout(t); }
 }
 function applyServer(r) {
-  S.server = { matches: r.matches || [], events: r.events || [], log: r.log || [], infos: r.infos || [], links: r.links || [], news: r.news || [], newsAt: r.newsAt || "" };
+  S.server = { matches: r.matches || [], events: r.events || [], log: r.log || [], infos: r.infos || [], links: r.links || [], news: r.news || [], newsAt: r.newsAt || "", lives: r.lives || [] };
   setPlayers(r.players);
   if (r.me) { S.name = r.me.name; S.rights = r.me.rights || []; }
   S.lastSync = Date.now(); S.offline = false;
@@ -62,7 +64,7 @@ function enqueue(action, payload) {
   saveQueue(); renderAll(); flush();
 }
 function view() {
-  const v = { matches: S.server.matches.map(m => Object.assign({}, m)), events: S.server.events.map(e => Object.assign({}, e)) };
+  const v = { matches: S.server.matches.map(m => Object.assign({}, m)), events: S.server.events.map(e => Object.assign({}, e)), lives: (S.server.lives || []).map(l => Object.assign({}, l, { holes: (l.holes || []).slice() })) };
   const now = new Date().toISOString();
   for (const q of S.queue) {
     const p = q.payload;
@@ -72,7 +74,11 @@ function view() {
     else if (q.action === "addEvent") { if (!v.events.some(e => e.id === p.id)) v.events.push(Object.assign({}, p, { by: S.player, at: now, _pending: true })); }
     else if (q.action === "updateEvent") { const i = v.events.findIndex(e => e.id === p.id); if (i >= 0) v.events[i] = Object.assign({}, v.events[i], p, { uby: S.player, uat: now, _pending: true }); }
     else if (q.action === "deleteEvent") v.events = v.events.filter(e => e.id !== p.id);
+    else if (q.action === "startLive") { if (!v.lives.some(l => l.id === p.id)) v.lives.push(Object.assign({ holes: [], status: "live" }, p, { by: S.player, at: now, uat: now, _pending: true })); }
+    else if (q.action === "liveHole") { const l = v.lives.find(x => x.id === p.id); if (l) { l.holes[p.h] = p.v; l.uat = now; l.uby = S.player; l._pending = true; } }
+    else if (q.action === "endLive") { const l = v.lives.find(x => x.id === p.id); if (l) { l.status = p.status; l.uat = now; l._pending = true; } }
   }
+  v.lives = v.lives.filter(l => l.status === "live");
   return v;
 }
 async function flush() {
@@ -106,7 +112,7 @@ function showLogin(msg) {
 function showApp() { $("#loginView").hidden = true; $("#appView").hidden = false; fillPlayers(); renderAll(); }
 function forceLogout(msg) {
   ls.del("m2_auth"); ls.del("m2_cache");
-  S.player = null; S.code = null; S.server = { matches: [], events: [], log: [], infos: [], links: [], news: [], newsAt: "" };
+  S.player = null; S.code = null; S.server = { matches: [], events: [], log: [], infos: [], links: [], news: [], newsAt: "", lives: [] };
   S.busy = false; showLogin(msg || "Votre code n'est plus valide. Reconnectez-vous.");
 }
 $("#loginForm").addEventListener("submit", async e => {
@@ -137,6 +143,7 @@ const compute = matches => window.M2Logic.compute(S.players, matches);
 function pairUnits(matches, a, b, exceptId) {
   return matches.reduce((u, m) => u + (m.id !== exceptId && ((m.a === a && m.b === b) || (m.a === b && m.b === a)) ? m.n / 9 : 0), 0);
 }
+const pairLive = (lives, a, b) => lives.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
 const resultText = m => m.w === "h" ? "égalité" : nameOf(m.w === "a" ? m.a : m.b) + " gagne " + m.s;
 
 /* ---------- affichage ---------- */
@@ -162,8 +169,9 @@ function renderAll() {
   $("#meAv").textContent = initials(nm); $("#meAv2").textContent = initials(nm);
   $("#eAdd").hidden = !canCal(); $("#enote2").hidden = canCal();
   if (!canCal() && $("#eentry").open) $("#eentry").close();
-  renderStatus(); renderNotices(); renderStats(); renderNext(); renderTable(); renderGrid(); renderResults(); renderEvents(); renderHistory(); renderIc();
+  renderStatus(); renderNotices(); renderLiveCard(); renderStats(); renderNext(); renderTable(); renderGrid(); renderResults(); renderEvents(); renderHistory(); renderIc();
   if ($("#fichedlg").open) renderFiche();
+  if ($("#livedlg").open) renderLiveDlg();
 }
 function renderStatus() {
   const el = $("#sync"); if (!el) return;
@@ -364,6 +372,107 @@ function renderIc() {
     : '<div class="empty">Les news apparaîtront après la première lecture automatique du site.</div>';
 }
 
+
+/* ---------- match en direct ---------- */
+const ago = iso => { const t = Date.parse(iso); if (!t) return ""; const mn = Math.floor((Date.now() - t) / 6e4); return mn < 1 ? "à l'instant" : mn < 60 ? "il y a " + mn + " min" : "à " + new Date(t).toLocaleTimeString("fr-BE", { hour: "2-digit", minute: "2-digit" }); };
+const liveOf = l => window.M2Logic.liveState(l.holes);
+const liveTxt = l => window.M2Logic.liveLabel(liveOf(l), nameOf(l.a), nameOf(l.b));
+function renderLiveCard() {
+  const box = $("#sec-live"), L = V.lives;
+  box.hidden = !L.length; if (!L.length) return;
+  box.innerHTML = `<div class="chead"><div class="ct"><span class="dot" aria-hidden="true"></span>En direct</div></div>` + L.map(l =>
+    `<button type="button" class="lvrow" data-live="${esc(l.id)}"><span class="lvn">${esc(nameOf(l.a))} – ${esc(nameOf(l.b))}${l._pending ? ' <span class="pend">en attente</span>' : ""}</span><span class="lvs">${esc(liveTxt(l))}</span><span class="lvt">Mis à jour ${esc(ago(l.uat || l.at))}</span></button>`).join("");
+}
+// Démarrer : seulement les paires qui n'ont pas joué et n'ont pas de direct en cours
+function freeOpponents(a) {
+  return sortedPlayers().filter(p => p.id !== a && !pairUnits(V.matches, a, p.id) && !pairLive(V.lives, a, p.id));
+}
+function fillLiveStart() {
+  const a = $("#la").value, prevB = $("#lb").value, opp = freeOpponents(a);
+  $("#lb").innerHTML = '<option value="">Choisir…</option>' + opp.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  if (opp.some(p => p.id === prevB)) $("#lb").value = prevB;
+  say($("#lsmsg"), a && !opp.length ? nameOf(a) + " a déjà joué (ou est en direct) contre tout le monde." : "");
+}
+function openLiveStart() {
+  $("#la").innerHTML = '<option value="">Choisir…</option>' + sortedPlayers().map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  $("#la").value = S.player || ""; $("#lb").value = "";
+  $("#lloop").innerHTML = courseOptions(); $("#lother").value = ""; $("#lotherwrap").hidden = true;
+  $("#ldate").value = keyOf(new Date());
+  fillLiveStart(); openModal("livestart");
+}
+$("#la").addEventListener("change", fillLiveStart);
+$("#lsform").addEventListener("submit", e => {
+  e.preventDefault();
+  const a = $("#la").value, b = $("#lb").value, d = $("#ldate").value, msg = $("#lsmsg");
+  if (!a || !b) return say(msg, "Choisissez les deux joueurs.", "err");
+  if (!d) return say(msg, "Choisissez la date.", "err");
+  const loops = readCourse("#lloop", "#lother"); if (!loops) return say(msg, "Indiquez le nom du golf.", "err");
+  if (pairUnits(V.matches, a, b) || pairLive(V.lives, a, b)) return say(msg, "Cette paire a déjà joué ou a déjà un direct en cours.", "err");
+  const id = uid();
+  enqueue("startLive", { id, a, b, d, loops });
+  $("#livestart").close(); toast("Match en direct démarré : " + nameOf(a) + " – " + nameOf(b) + ".");
+  openLive(id);
+});
+// Fenêtre du direct
+function openLive(id) { S.live = id; S.liveFix = null; S.liveUnlock = false; renderLiveDlg(); openModal("livedlg"); }
+function renderLiveDlg() {
+  const l = V.lives.find(x => x.id === S.live);
+  if (!l) { $("#livedlg").close(); return; }
+  const st = liveOf(l), A = nameOf(l.a), B = nameOf(l.b);
+  const mine = l.a === S.player || l.b === S.player, edit = mine || S.liveUnlock;
+  $("#lvtitle").textContent = A + " – " + B;
+  const cur = S.liveFix != null ? S.liveFix : st.played;
+  let h = `<div class="lvbig">${esc(liveTxt(l))}</div><div class="lvmeta">${esc(comboLabel(l.loops || []))} · mis à jour ${esc(ago(l.uat || l.at))}${l.uby ? " par " + esc(nameOf(l.uby)) : ""}</div>`;
+  if (edit && (!st.done || S.liveFix != null)) {
+    h += `<div class="lvhole">${S.liveFix != null ? "Correction du trou " + (cur + 1) : "Trou " + (cur + 1)}</div>
+      <div class="lvbtns"><button type="button" class="lvb a" data-lvset="a">${esc(A)}<small>gagne le trou</small></button>
+      <button type="button" class="lvb h" data-lvset="h">Partagé</button>
+      <button type="button" class="lvb b" data-lvset="b">${esc(B)}<small>gagne le trou</small></button></div>`;
+    if (S.liveFix != null) h += `<button type="button" class="link" data-lvfix="">Annuler la correction</button>`;
+  }
+  // Bande des 18 trous : toucher un trou joué pour le corriger
+  h += `<div class="lvstrip" role="list">` + Array.from({ length: 18 }, (_, i) => {
+    const v = l.holes[i], on = i < st.played, cls = on ? v : "";
+    const lab = on ? (v === "h" ? "½" : initials(v === "a" ? A : B)) : "";
+    return `<button type="button" role="listitem" class="lvc ${cls}${S.liveFix === i ? " fix" : ""}" ${edit && on ? `data-lvfix="${i}"` : "disabled"} aria-label="Trou ${i + 1}${on ? " : " + (v === "h" ? "partagé" : (v === "a" ? A : B)) : ""}"><i>${i + 1}</i><b>${lab}</b></button>`;
+  }).join("") + `</div>`;
+  if (st.extra) h += `<p class="hint">${st.extra} trou(s) noté(s) après la fin du match ne comptent pas.</p>`;
+  if (st.done && edit) h += `<button type="button" class="btn big" id="lvsave">Enregistrer le résultat : ${esc(st.result.w === "h" ? "AS" : (st.result.w === "a" ? A : B) + " " + st.result.s)}</button>`;
+  if (!edit) h += `<p class="hint">Vous suivez ce match. Seuls ${esc(A)} et ${esc(B)} marquent les trous.</p><button type="button" class="btn ghost" id="lvunlock">Marquer pour eux</button>`;
+  else h += `<button type="button" class="btn ghost danger" id="lvstop">Abandonner le direct</button>`;
+  $("#lvbody").innerHTML = h;
+}
+function liveSave() {
+  const l = V.lives.find(x => x.id === S.live); if (!l) return;
+  const st = liveOf(l); if (!st.done) return;
+  if (pairUnits(V.matches, l.a, l.b)) { S.errors.push("Un résultat existe déjà pour " + nameOf(l.a) + " – " + nameOf(l.b) + " : le direct est abandonné."); enqueue("endLive", { id: l.id, status: "abandoned" }); $("#livedlg").close(); return; }
+  const mid = uid();
+  enqueue("endLive", { id: l.id, status: "done", matchId: mid });
+  enqueue("addMatch", { id: mid, d: l.d || keyOf(new Date()), a: l.a, b: l.b, w: st.result.w, s: st.result.s, n: 18, loops: l.loops || COMBOS[0], live: l.id });
+  $("#livedlg").close(); toast("Résultat enregistré : " + liveTxt(l) + ".");
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.live) { openLive(t.dataset.live); return; }
+  if (t.dataset.lvset) {
+    const l = V.lives.find(x => x.id === S.live); if (!l) return;
+    const h = S.liveFix != null ? S.liveFix : liveOf(l).played; if (h > 17) return;
+    enqueue("liveHole", { id: l.id, h, v: t.dataset.lvset }); S.liveFix = null; renderLiveDlg(); return;
+  }
+  if (t.dataset.lvfix !== undefined) { S.liveFix = t.dataset.lvfix === "" || S.liveFix === +t.dataset.lvfix ? null : +t.dataset.lvfix; renderLiveDlg(); return; }
+  if (t.id === "lvsave") { liveSave(); return; }
+  if (t.id === "lvunlock") { S.liveUnlock = true; renderLiveDlg(); return; }
+  if (t.id === "lvstop") {
+    if (!t.classList.contains("armed")) { t.classList.add("armed"); t.textContent = "Confirmer l'abandon ?"; setTimeout(() => { if (t.isConnected) { t.classList.remove("armed"); t.textContent = "Abandonner le direct"; } }, 3500); return; }
+    enqueue("endLive", { id: S.live, status: "abandoned" }); $("#livedlg").close(); toast("Direct abandonné. Le match pourra être rejoué ou saisi."); return;
+  }
+});
+function histLive(l, d) {
+  const x = d.after || d.before || {}, who = esc(nameOf(l.who)), pair = esc(nameOf(x.a) + " – " + nameOf(x.b));
+  const txt = l.action === "add" ? `a démarré le direct ${pair}` : l.action === "delete" ? `a abandonné le direct ${pair}` : l.action === "end" ? `a terminé le direct ${pair}` : `a corrigé le trou ${esc((d.h || 0) + 1)} du direct ${pair}`;
+  return `<li><span class="when">${esc(fmtWhen(l.when))}</span><span class="what"><b>${who}</b> ${txt}</span></li>`;
+}
+
 /* ---------- historique ---------- */
 const MLAB = { d: "date", a: "joueur 1", b: "joueur 2", w: "résultat", s: "score", n: "format", loops: "terrain" };
 const ELAB = { d: "date", t: "heure", dur: "durée", title: "titre", place: "lieu", note: "précision" };
@@ -375,7 +484,9 @@ function renderHistory() {
   const log = S.server.log.slice(0, 100);
   if (!log.length) { $("#history").innerHTML = '<li style="display:block"><div class="empty">Aucune modification enregistrée pour l\'instant.</div></li>'; return; }
   $("#history").innerHTML = log.map(l => {
-    const d = l.details || {}, isM = l.type === "match";
+    const d = l.details || {};
+    if (l.type === "live") return histLive(l, d);
+    const isM = l.type === "match";
     const verb = l.action === "add" ? "a ajouté" : l.action === "update" ? "a modifié" : "a supprimé";
     const noun = isM ? "le match" : "l'événement";
     const subject = (d.after || d.before) ? (isM ? descM(d.after || d.before) : descE(d.after || d.before)) : "";
@@ -413,8 +524,14 @@ function refreshFormat() {
   const prevScore = $("#fscore").value;
   $("#fscore").innerHTML = SC18.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
   if (prevScore && [...$("#fscore").options].some(o => o.value === prevScore)) $("#fscore").value = prevScore;
-  $("#floop").innerHTML = COMBOS.map((c, i) => `<option value="${i}">${esc(comboLabel(c))}</option>`).join("");
+  $("#floop").innerHTML = courseOptions(); $("#fother").value = ""; $("#fotherwrap").hidden = true;
 }
+function readCourse(sel, inp) {
+  if ($(sel).value !== "autre") return COMBOS[+$(sel).value];
+  const n = $(inp).value.replace(/\s*\+\s*/g, " ").replace(/\s+/g, " ").trim(); return n.length >= 2 ? [n] : null;
+}
+$("#floop").addEventListener("change", () => { $("#fotherwrap").hidden = $("#floop").value !== "autre"; });
+$("#lloop").addEventListener("change", () => { $("#lotherwrap").hidden = $("#lloop").value !== "autre"; });
 
 /* ---------- fenêtres (formulaires) ---------- */
 function openModal(id) {
@@ -440,11 +557,13 @@ function say(el, t, cls) { el.textContent = t || ""; el.className = "msg" + (cls
 function resetMatchForm() {
   S.editMatch = null; $("#mtitle").textContent = "Saisir un résultat"; $("#fbtn").textContent = "Enregistrer"; $("#fcancel").hidden = false;
   $("#fa").value = S.player || ""; $("#fb").value = ""; $("#fdate").value = keyOf(new Date()); refreshResult();
+  $("#floop").value = "0"; $("#fother").value = ""; $("#fotherwrap").hidden = true;
 }
 function editMatch(m) {
   S.editMatch = m.id; $("#mtitle").textContent = "Corriger un résultat"; $("#fbtn").textContent = "Mettre à jour"; $("#fcancel").hidden = false;
   $("#fa").value = m.a; $("#fb").value = m.b; refreshFormat();
-  const i = COMBOS.findIndex(c => c.join("+") === m.loops.join("+")); if (i >= 0) $("#floop").value = String(i);
+  const i = COMBOS.findIndex(c => c.join("+") === (m.loops || []).join("+"));
+  if (i >= 0) $("#floop").value = String(i); else { $("#floop").value = "autre"; $("#fother").value = (m.loops || []).join(" + "); $("#fotherwrap").hidden = false; }
   refreshResult(); $("#fres").value = m.w; $("#scorewrap").hidden = m.w === "h";
   if (m.w !== "h") $("#fscore").value = m.s;
   $("#fdate").value = m.d; say($("#fmsg"), "");
@@ -456,9 +575,11 @@ $("#mform").addEventListener("submit", e => {
   if (!a || !b) return say(m, "Choisissez les deux joueurs.", "err");
   if (a === b) return say(m, "Les deux joueurs doivent être différents.", "err");
   const n = 18, w = $("#fres").value;
-  const obj = { id: S.editMatch || uid(), d: $("#fdate").value, a, b, w, s: w === "h" ? "AS" : $("#fscore").value, n, loops: COMBOS[+$("#floop").value] };
+  const obj = { id: S.editMatch || uid(), d: $("#fdate").value, a, b, w, s: w === "h" ? "AS" : $("#fscore").value, n, loops: readCourse("#floop", "#fother") };
   if (!obj.d) return say(m, "Choisissez la date.", "err");
+  if (!obj.loops) return say(m, "Indiquez le nom du golf.", "err");
   if (pairUnits(V.matches, a, b, S.editMatch) > 0) return say(m, nameOf(a) + " et " + nameOf(b) + " ont déjà joué : un seul match de 18 trous par paire. Corrigez ou supprimez le match existant.", "err");
+  if (pairLive(V.lives, a, b)) return say(m, nameOf(a) + " et " + nameOf(b) + " ont un match en direct en cours. Terminez-le ou abandonnez-le depuis l'Accueil.", "err");
   enqueue(S.editMatch ? "updateMatch" : "addMatch", obj);
   toast(S.editMatch ? "Résultat corrigé." : "Résultat enregistré : " + nameOf(a) + " – " + nameOf(b) + ".");
   resetMatchForm(); say(m, ""); $("#entry").close();
@@ -489,7 +610,9 @@ $("#ecancel").addEventListener("click", () => $("#eentry").close());
 $("#fa").addEventListener("change", refreshResult);
 $("#fb").addEventListener("change", refreshResult);
 $("#fres").addEventListener("change", () => { $("#scorewrap").hidden = $("#fres").value === "h"; });
-$("#fab").addEventListener("click", () => { resetMatchForm(); say($("#fmsg"), ""); openModal("entry"); });
+$("#fab").addEventListener("click", () => openModal("fabmenu"));
+$("#fmResult").addEventListener("click", () => { $("#fabmenu").close(); resetMatchForm(); say($("#fmsg"), ""); openModal("entry"); });
+$("#fmLive").addEventListener("click", () => { $("#fabmenu").close(); openLiveStart(); });
 $("#eAdd").addEventListener("click", () => { resetEventForm(); say($("#emsg"), ""); openModal("eentry"); });
 $("#moreRes").addEventListener("click", () => { S.showAll = !S.showAll; renderResults(); });
 
@@ -564,7 +687,12 @@ function boot() {
   } else showLogin();
   window.addEventListener("online", () => flush());
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.player && Date.now() - S.lastSync > 30000) flush(); });
-  setInterval(() => { if (document.visibilityState === "visible" && S.player) flush(); }, 90000);
+  // Rafraîchissement : toutes les minutes s'il y a un match en direct, sinon toutes les 90 secondes
+  setInterval(() => {
+    if (document.visibilityState !== "visible" || !S.player || S.busy) return;
+    const age = Date.now() - S.lastSync, live = V && V.lives && V.lives.length;
+    if (age > (live ? 55000 : 85000)) flush();
+  }, 15000);
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 boot();

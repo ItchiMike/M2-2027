@@ -38,5 +38,37 @@ function compute(players, matches) {
   return { T, by, ranked };
 }
 
-root.M2Logic = { upOf, compute };
+// Match en direct : holes = 18 cases, "a" (trou gagné par A), "b", "h" (partagé) ou "" (pas encore joué).
+// On lit les trous dans l'ordre et on s'arrête au premier trou vide ou dès que le match est décidé.
+// Renvoie : played (trous comptés), diff (> 0 : A mène), left (trous restants), done (match fini),
+// dormie, result { w: "a" | "b" | "h", s: "3&2" | "2 up" | "AS" } quand done, extra (trous saisis après la fin).
+function liveState(holes) {
+  const H = Array.isArray(holes) ? holes : [];
+  let played = 0, diff = 0, done = false;
+  for (let i = 0; i < 18; i++) {
+    const v = H[i];
+    if (v !== "a" && v !== "b" && v !== "h") break;
+    played++; if (v === "a") diff++; else if (v === "b") diff--;
+    if (Math.abs(diff) > 18 - played) { done = true; break; }
+  }
+  const left = 18 - played;
+  if (played === 18) done = true;
+  let extra = 0; for (let i = played; i < 18; i++) if (H[i] === "a" || H[i] === "b" || H[i] === "h") extra++;
+  let result = null;
+  if (done) {
+    if (diff === 0) result = { w: "h", s: "AS" };
+    else result = { w: diff > 0 ? "a" : "b", s: left ? Math.abs(diff) + "&" + left : Math.abs(diff) + " up" };
+  }
+  return { played, diff, left, done, dormie: !done && diff !== 0 && Math.abs(diff) === left, result, extra };
+}
+
+// Texte de l'état : « Denis 2 up après 12 », « AS après 5 », « Denis gagne 3&2 ».
+function liveLabel(st, nameA, nameB) {
+  if (!st.played) return "Pas encore commencé";
+  if (st.done) return st.result.w === "h" ? "Égalité (AS)" : (st.result.w === "a" ? nameA : nameB) + " gagne " + st.result.s;
+  if (!st.diff) return "AS après " + st.played;
+  return (st.diff > 0 ? nameA : nameB) + " " + Math.abs(st.diff) + " up après " + st.played + (st.dormie ? " (dormie)" : "");
+}
+
+root.M2Logic = { upOf, compute, liveState, liveLabel };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>M2 2027</title>
+<meta name="theme-color" content="#0d4624" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1a12" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="M2 2027">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Connexion -->
+<main class="wrap" id="loginView" hidden>
+  <header>
+    <div class="brand">
+      <div class="logo" role="img" aria-label="Logo du Golf Château de la Tournette"></div>
+      <div class="brandtxt">
+        <div class="eyebrow">Golf Château de la Tournette</div>
+        <h1>M2 2027</h1>
+      </div>
+    </div>
+  </header>
+  <form class="login" id="loginForm" autocomplete="off">
+    <h2 style="border-top:0;padding-top:0">Connexion</h2>
+    <p class="muted">Choisissez votre nom et entrez le code personnel qui vous a été envoyé. L'appareil s'en souviendra.</p>
+    <label>Joueur<select id="lplayer" required></select></label>
+    <label>Code personnel<input id="lcode" type="password" inputmode="numeric" autocomplete="one-time-code" required></label>
+    <button class="btn" type="submit" id="lbtn">Se connecter</button>
+    <p class="msg" id="lmsg"></p>
+  </form>
+</main>
+
+<!-- Application -->
+<main class="wrap" id="appView" hidden>
+  <div id="notices"></div>
+
+  <!-- ===== Accueil ===== -->
+  <div class="pane" data-pane="home">
+    <div class="topbar"><div class="logotxt">M2 2027</div><button class="userpill" id="userPill" type="button" aria-label="Mon compte"><span class="av" id="meAv"></span><span id="meFirst"></span></button></div>
+    <div class="homegrid">
+      <section class="card list livecard" id="sec-live" aria-label="Matchs en direct" aria-live="polite" hidden></section>
+      <section class="card me" id="sec-me" aria-label="Ma situation"><div id="stats"></div></section>
+      <section class="card" id="sec-next" aria-label="Prochain événement"><div id="nextEv"></div></section>
+      <section class="card lastcard" id="sec-last" aria-label="Dernier résultat"><div id="lastRes"></div></section>
+    </div>
+  </div>
+
+  <!-- ===== Classement ===== -->
+  <div class="pane" data-pane="rank">
+    <div class="ptitle"><h1 class="pt">Classement</h1><small id="upd"></small></div>
+    <div id="podium" class="podium"></div>
+    <div class="card list" id="table"></div>
+    <p class="hint">Touchez un joueur pour voir sa fiche : matchs joués et adversaires restants. Départage en cas d'égalité de points : confrontation directe, puis nombre de victoires, puis total des « up » gagnés dans les victoires (4&amp;3 = 4, 2 up = 2).</p>
+  </div>
+
+  <!-- ===== Matchs ===== -->
+  <div class="pane" data-pane="matches">
+    <div class="ptitle"><h1 class="pt">Matchs</h1><small id="rcount"></small></div>
+    <div class="seg" role="tablist" aria-label="Affichage">
+      <button type="button" role="tab" data-mview="res" aria-selected="true">Résultats</button>
+      <button type="button" role="tab" data-mview="grid" aria-selected="false">Tableau</button>
+    </div>
+    <section id="sec-results">
+      <div class="card list"><ul class="res" id="results"></ul></div>
+      <button class="link" id="moreRes" type="button" hidden></button>
+      <p class="hint">Touchez un match pour le modifier ou le supprimer. Toutes les modifications sont enregistrées avec leur auteur.</p>
+    </section>
+    <section id="sec-grid" hidden>
+      <div class="card"><div class="scroll"><table class="x" id="grid"></table></div></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--win-soft);outline:1px solid var(--win)"></i>Points marqués par le joueur de la ligne contre celui de la colonne : plus de la moitié</span>
+        <span><i class="sw" style="background:var(--half-soft);outline:1px solid var(--half)"></i>Moitié</span>
+        <span><i class="sw" style="background:var(--loss-soft);outline:1px solid var(--loss)"></i>Moins de la moitié</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== Interclubs ===== -->
+  <div class="pane" data-pane="ic" data-icv="news">
+    <div class="ptitle"><h1 class="pt">Infos📣</h1></div>
+    <div class="seg icseg" role="tablist" aria-label="Affichage">
+      <button type="button" role="tab" data-icview="news" aria-selected="true">News</button>
+      <button type="button" role="tab" data-icview="infos" aria-selected="false">Interclubs</button>
+      <button type="button" role="tab" data-icview="links" aria-selected="false">Liens</button>
+    </div>
+    <div class="icgrid">
+      <section class="card list" id="ic-news">
+        <div class="chead"><div class="ct">News golf</div></div>
+        <p class="newsat" id="icNewsAt"></p>
+        <div id="icNews"></div>
+        <a class="newsall" href="https://www.golfplanete.com/" target="_blank" rel="noopener noreferrer">Voir tout sur golfplanete.com</a>
+      </section>
+      <div class="icside">
+        <section class="card list" id="ic-infos"><div class="chead"><div class="ct">Interclubs</div></div><div id="icInfos"></div></section>
+        <section class="card list" id="ic-links"><div class="chead"><div class="ct">Liens utiles</div></div><div id="icLinks"></div></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Plus ===== -->
+  <div class="pane" data-pane="more">
+    <div class="ptitle"><h1 class="pt">Plus</h1></div>
+    <div class="moregrid">
+      <section class="card list" id="sec-cal">
+        <div class="chead"><div class="ct">Calendrier · à venir</div><button class="btn sm2" id="eAdd" type="button" hidden>+ Événement</button></div>
+        <div id="events"></div>
+        <p class="hint inner" id="enote2" hidden>L'ajout et la modification des événements sont réservés à certains joueurs. Vous pouvez les consulter et les ajouter à votre agenda.</p>
+      </section>
+      <div class="moreside">
+        <section class="card list" id="sec-links">
+          <details class="row-d" id="rules">
+            <summary><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6"/></svg></span><span class="rt">Règles du jeu</span><span class="rs">18 trous · 2 pts / 1 pt</span></summary>
+            <p class="sub inner">Matchplays en un contre un, tout le monde contre tout le monde : <span id="subCount">14 joueurs, 91 paires</span>. Seuls les matchs de 18 trous sont autorisés, à la Tournette ou sur un autre terrain : 2 points pour une victoire, 1 point en cas d'égalité. Chaque paire de joueurs ne joue qu'un seul match. Dernière date pour jouer : dimanche 28 mars 2027.</p>
+          </details>
+          <details class="row-d" id="sec-hist">
+            <summary><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="rt">Historique des modifications</span><span class="rs">100 dernières</span></summary>
+            <ul class="hist inner" id="history"></ul>
+          </details>
+        </section>
+        <section class="card list" id="sec-acct">
+          <div class="row"><span class="av sm" id="meAv2"></span><span class="rt">Connecté : <b id="meName"></b></span><span class="rs sync" id="sync"></span></div>
+          <button class="row rowbtn" id="refreshBtn" type="button"><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></span><span class="rt">Actualiser</span></button>
+          <button class="row rowbtn danger" id="logoutBtn" type="button"><span class="ri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H5v14h5M15 8l4 4-4 4M19 12H9"/></svg></span><span class="rt">Changer de joueur</span></button>
+        </section>
+        <p class="hint">Le bouton « + Événement » n'apparaît que pour les joueurs qui gèrent le calendrier.</p>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="modal" id="entry" aria-labelledby="mtitle">
+    <div class="mhead"><h2 id="mtitle">Saisir un résultat</h2><button class="mclose" type="button" data-close="entry" aria-label="Fermer">✕</button></div>
+    <div class="mbody">
+      <form class="form" id="mform">
+        <label>Joueur 1<select id="fa" required></select></label>
+        <label>Joueur 2<select id="fb" required></select></label>
+        <label>Terrain<select id="floop"></select></label>
+        <label id="fotherwrap" hidden>Nom du golf<input type="text" id="fother" maxlength="60" placeholder="Golf de Waterloo"></label>
+        <label>Résultat<select id="fres"></select></label>
+        <label id="scorewrap">Score<select id="fscore"></select></label>
+        <label>Date<input type="date" id="fdate" required></label>
+        <div class="btnrow">
+          <button class="btn" type="submit" id="fbtn">Enregistrer</button>
+          <button class="btn ghost" type="button" id="fcancel">Annuler</button>
+        </div>
+      </form>
+      <p class="msg" id="fmsg"></p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="eentry" aria-labelledby="etitle">
+    <div class="mhead"><h2 id="etitle">Ajouter un événement</h2><button class="mclose" type="button" data-close="eentry" aria-label="Fermer">✕</button></div>
+    <div class="mbody">
+      <form class="form" id="eform">
+        <label>Titre<input type="text" id="etitleIn" maxlength="80" list="esuggest" required placeholder="Entraînement avec Florian"></label>
+        <datalist id="esuggest"><option value="Entraînement avec Florian"><option value="Match d'équipe"><option value="Réunion d'équipe"><option value="Repas d'équipe"></datalist>
+        <label>Date<input type="date" id="edate" required></label>
+        <label>Heure (facultatif)<input type="time" id="etime"></label>
+        <label>Durée<select id="edur"><option value="30">30 min</option><option value="60" selected>1 h</option><option value="90">1 h 30</option><option value="120">2 h</option><option value="180">3 h</option><option value="240">4 h</option><option value="300">5 h</option></select></label>
+        <label>Lieu<input type="text" id="eplace" maxlength="120" value="Golf Château de la Tournette, Nivelles"></label>
+        <label>Précision<input type="text" id="enote" maxlength="300" placeholder="Terrain, thème, point de rendez-vous"></label>
+        <div class="btnrow">
+          <button class="btn" type="submit" id="ebtn">Ajouter</button>
+          <button class="btn ghost" type="button" id="ecancel">Annuler</button>
+        </div>
+      </form>
+      <p class="msg" id="emsg"></p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="fabmenu" aria-labelledby="fmtitle">
+    <div class="mhead"><h2 id="fmtitle">Nouveau match</h2><button class="mclose" type="button" data-close="fabmenu" aria-label="Fermer">✕</button></div>
+    <div class="mbody">
+      <button class="btn big" id="fmResult" type="button">Saisir un résultat<small>Le match est terminé</small></button>
+      <button class="btn big ghost" id="fmLive" type="button">Démarrer un match en direct<small>Marquer trou par trou pendant la partie</small></button>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="livestart" aria-labelledby="lstitle">
+    <div class="mhead"><h2 id="lstitle">Démarrer un match en direct</h2><button class="mclose" type="button" data-close="livestart" aria-label="Fermer">✕</button></div>
+    <div class="mbody">
+      <form class="form" id="lsform">
+        <label>Joueur 1<select id="la" required></select></label>
+        <label>Joueur 2<select id="lb" required></select></label>
+        <label>Terrain<select id="lloop"></select></label>
+        <label id="lotherwrap" hidden>Nom du golf<input type="text" id="lother" maxlength="60" placeholder="Golf de Waterloo"></label>
+        <label>Date<input type="date" id="ldate" required></label>
+        <div class="btnrow"><button class="btn" type="submit">Démarrer</button><button class="btn ghost" type="button" data-close="livestart">Annuler</button></div>
+      </form>
+      <p class="msg" id="lsmsg"></p>
+      <p class="hint">Seules les paires qui n'ont pas encore joué sont proposées.</p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="livedlg" aria-labelledby="lvtitle">
+    <div class="mhead"><h2 id="lvtitle">En direct</h2><button class="mclose" type="button" data-close="livedlg" aria-label="Fermer">✕</button></div>
+    <div class="mbody" id="lvbody"></div>
+  </dialog>
+
+  <dialog class="modal" id="fichedlg" aria-labelledby="ftitle">
+    <div class="mhead"><h2 id="ftitle">Fiche joueur</h2><button class="mclose" type="button" data-close="fichedlg" aria-label="Fermer">✕</button></div>
+    <div class="mbody"><div id="fiche-body"></div><button class="btn" id="ficheAdd" type="button">Saisir un résultat</button></div>
+  </dialog>
+
+  <dialog class="modal" id="agenda" aria-labelledby="atitle">
+    <div class="mhead"><h2 id="atitle">Ajouter à l'agenda</h2><button class="mclose" type="button" data-close="agenda" aria-label="Fermer">✕</button></div>
+    <div class="mbody"><p class="muted" id="agendaWhat"></p><div class="agendalinks" id="agendaLinks"></div></div>
+  </dialog>
+
+  <div class="rbanner" id="rbanner" role="status" aria-live="polite" hidden>
+    <div class="rb-ic" id="rbIc"></div>
+    <div class="rb-tx"><div class="rb-t" id="rbT"></div><div class="rb-s" id="rbS"></div></div>
+    <button class="rb-x" id="rbX" type="button" aria-label="Fermer">✕</button>
+  </div>
+
+  <button class="fab" id="fab" type="button" aria-label="Nouveau match : saisir un résultat ou démarrer un direct"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Match</button>
+  <nav class="tabbar" id="tabbar" aria-label="Navigation">
+    <button type="button" data-go="home"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></span>Accueil</button>
+    <button type="button" data-go="rank"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span>Classement</button>
+    <button type="button" data-go="matches"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span>Matchs</button>
+    <button type="button" data-go="ic"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l7 4V6l-7 4z"/><path d="M17.5 9.5a3.5 3.5 0 0 1 0 5"/></svg></span>Infos📣</button>
+    <button type="button" data-go="more"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></span>Plus</button>
+  </nav>
+</main>
+
+<script src="config.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
